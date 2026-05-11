@@ -3,8 +3,10 @@ package tests;
 import io.qameta.allure.Description;
 import org.junit.jupiter.api.DisplayName;
 import models.User;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import steps.BaseSteps;
 import steps.UserSteps;
 import utils.DataGenerator;
 
@@ -13,8 +15,6 @@ import static org.hamcrest.Matchers.equalTo;
 public class UserLoginTest extends UserSteps {
     private User user;
     private String token;
-
-
 
     @Test
     @DisplayName("Логин под существующим пользователем")
@@ -42,8 +42,14 @@ public class UserLoginTest extends UserSteps {
                 .body("success", equalTo(false))
                 .body("message", equalTo("email or password are incorrect"));
     }
+
     @AfterEach
     public void tearDown() {
         if (token != null) deleteUser(token);
+    }
+
+    @AfterAll
+    public static void classCleanup() {
+        BaseSteps.cleanupUsers();
     }
 }

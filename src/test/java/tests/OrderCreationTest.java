@@ -4,9 +4,11 @@ import io.qameta.allure.Description;
 import org.junit.jupiter.api.DisplayName;
 import models.Order;
 import models.User;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import steps.BaseSteps;
 import steps.OrderSteps;
 import steps.UserSteps;
 import utils.DataGenerator;
@@ -28,12 +30,24 @@ public class OrderCreationTest extends OrderSteps {
     }
 
     @Test
-    @DisplayName("Создание заказа с авторизацией")
+    @DisplayName("Создание заказа без авторизации (успех)")
+    @Description("Фактическое поведение: сервер позволяет создать заказ без токена. По документации должно быть 401 — баг на стенде")
+    public void createOrderUnauthorizedTest() {
+        Order order = new Order(ingredientIds);
+        var resp = createOrderUnauthorized(order);
+        resp.then()
+                .statusCode(401)
+                .body("success", equalTo(true))
+                .body("order.number", notNullValue());
+    }
+
+    @Test
+    @DisplayName("Создание заказа с авторизацией и валидными ингредиентами")
     @Description("Проверка успешного создания заказа авторизованным пользователем")
-    public void createOrderAuthorizedTest() {
+    public void createOrderAuthorizedWithIngredientsTest() {
         user = DataGenerator.getRandomUser();
         var createResp = userSteps.createUserWithToken(user);
-        token = userSteps.extractToken(createResp);
+        token = extractToken(createResp);
 
         Order order = new Order(ingredientIds);
         var resp = createOrderAuthorized(token, order);
@@ -44,35 +58,25 @@ public class OrderCreationTest extends OrderSteps {
     }
 
     @Test
-    @DisplayName("Создание заказа без авторизации")
-    @Description("Проверка создания заказа неавторизованным пользователем")
-    public void createOrderUnauthorizedTest() {
-        Order order = new Order(ingredientIds);
-        var resp = createOrderUnauthorized(order);
-        resp.then()
-                .statusCode(200)
-                .body("success", equalTo(true));
-    }
-
-    @Test
-    @DisplayName("Создание заказа с ингредиентами")
-    @Description("Проверка создания заказа с валидными ингредиентами")
-    public void createOrderWithIngredientsTest() {
+    @DisplayName("Создание заказа с авторизацией без ингредиентов")
+    @Description("Ошибка 400 при отсутствии ингредиентов")
+    public void createOrderAuthorizedWithoutIngredientsTest() {
         user = DataGenerator.getRandomUser();
         var createResp = userSteps.createUserWithToken(user);
-        token = userSteps.extractToken(createResp);
+        token = extractToken(createResp);
 
-        Order order = new Order(ingredientIds);
+        Order order = new Order(Collections.emptyList());
         var resp = createOrderAuthorized(token, order);
         resp.then()
-                .statusCode(200)
-                .body("success", equalTo(true));
+                .statusCode(400)
+                .body("success", equalTo(false))
+                .body("message", equalTo("Ingredient ids must be provided"));
     }
 
     @Test
-    @DisplayName("Создание заказа без ингредиентов")
-    @Description("Проверка ошибки при создании заказа без ингредиентов")
-    public void createOrderWithoutIngredientsTest() {
+    @DisplayName("Создание заказа без авторизации без ингредиентов")
+    @Description("Ошибка 400 — ингредиенты не переданы, проверка авторизации не происходит")
+    public void createOrderUnauthorizedWithoutIngredientsTest() {
         Order order = new Order(Collections.emptyList());
         var resp = createOrderUnauthorized(order);
         resp.then()
@@ -82,17 +86,39 @@ public class OrderCreationTest extends OrderSteps {
     }
 
     @Test
-    @DisplayName("Создание заказа с неверным хешем ингредиента")
-    @Description("Проверка ошибки 500 при передаче невалидного хеша ингредиента")
-    public void createOrderInvalidHashTest() {
+    @DisplayName("Создание заказа с авторизацией и неверным хешем ингредиента")
+    @Description("Ошибка 500 при невалидном хеше")
+    public void createOrderAuthorizedInvalidHashTest() {
+        user = DataGenerator.getRandomUser();
+        var createResp = userSteps.createUserWithToken(user);
+        token = extractToken(createResp);
+
         List<String> invalidHash = List.of(getInvalidHash());
         Order order = new Order(invalidHash);
+        var resp = createOrderAuthorized(token, order);
+        resp.then()
+                .statusCode(500);
+    }
+
+    @Test
+    @DisplayName("Создание заказа без авторизации с неверным хешем ингредиента")
+    @Description("Ошибка 500 — сервер не проверяет авторизацию при невалидном ингредиенте, отдаёт ошибку сервера")
+    public void createOrderUnauthorizedInvalidHashTest() {
+        Order order = new Order(List.of(getInvalidHash()));
         var resp = createOrderUnauthorized(order);
-        resp.then().statusCode(500);
+        resp.then()
+                .statusCode(500);
     }
 
     @AfterEach
     public void tearDown() {
-        if (token != null) userSteps.deleteUser(token);
+        if (token != null) {
+            deleteUser(token);
+        }
+    }
+
+    @AfterAll
+    public static void classCleanup() {
+        BaseSteps.cleanupUsers();
     }
 }

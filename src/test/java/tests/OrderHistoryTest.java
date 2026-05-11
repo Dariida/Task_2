@@ -3,8 +3,10 @@ package tests;
 import io.qameta.allure.Description;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import steps.BaseSteps;
 import steps.OrderSteps;
 import steps.UserSteps;
 import models.Order;
@@ -26,13 +28,13 @@ public class OrderHistoryTest extends OrderSteps {
         ingredientIds = getIngredientIds();
     }
 
-        @Test
+    @Test
     @DisplayName("Получение заказов авторизованного пользователя")
     @Description("Проверка успешного получения списка заказов авторизованным пользователем")
     public void getOrdersAuthorizedTest() {
         user = DataGenerator.getRandomUser();
         var createResp = userSteps.createUserWithToken(user);
-        token = userSteps.extractToken(createResp);
+        token = extractToken(createResp);
 
         Order order = new Order(ingredientIds);
         createOrderAuthorized(token, order);
@@ -58,5 +60,10 @@ public class OrderHistoryTest extends OrderSteps {
     @AfterEach
     public void tearDown() {
         if (token != null) deleteUser(token);
+    }
+
+    @AfterAll
+    public static void classCleanup() {
+        BaseSteps.cleanupUsers();
     }
 }
